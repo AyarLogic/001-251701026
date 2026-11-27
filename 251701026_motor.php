@@ -73,5 +73,63 @@ function adim(array $s, string $a): array {
         return $s;
     }
 
+    // 3. MÜŞTERİ HAMLESİ ('M')
+    if ($a === 'M') {
+        if ($s['gunluk_musteri'] >= 5) {
+            return $s;
+        }
+
+        $s['musteri_sira']++;
+        $s['gunluk_musteri']++;
+        $sira = $s['musteri_sira'];
+
+        $m = musteri($s['no'], $sira);
+        $urunKey = $m['urun'];
+        $urun = &$s['urunler'][$urunKey];
+
+        $indirim = 0.0;
+        if (!$s['yogunluk']) {
+            if ($m['tip'] === 'Burslu Öğrenci') {
+                $indirim = 0.40;
+            } elseif ($m['tip'] === 'Öğrenci') {
+                $indirim = 0.25;
+            } elseif ($m['tip'] === 'Akademisyen') {
+                $indirim = 0.10;
+            }
+        }
+
+        $fiyat = $s['yogunluk'] ? (int)round($urun['fiyat'] * 1.6) : $urun['fiyat'];
+        $odenecek = (int)round($fiyat * (1 - $indirim));
+
+        $sicakUrunler = ['tost', 'hamburger', 'kahve', 'cay'];
+        $elektrikEngeli = ($s['elektrik'] > 0 && in_array($urunKey, $sicakUrunler, true));
+
+        if ($urun['stok'] <= 0 || $elektrikEngeli || $m['butce'] < $odenecek) {
+            $s['seri'] = 0;
+            $s['gunluk_ret']++;
+            $s['ret_sayac'][$urunKey]++;
+            $s['memnuniyet'] -= 3;
+
+            $s['log'][] = "👤 {$m['ad']} ({$m['tip']}, bütçe {$m['butce']} TL) {$urun['ad']} istiyor → Satış yok";
+
+            if ($s['ret_sayac'][$urunKey] >= 3) {
+                $urun['fiyat'] = max(5, $urun['fiyat'] - 10);
+                $s['ret_sayac'][$urunKey] = 0;
+            }
+        } else {
+            $urun['stok']--;
+            $s['kasa'] += $odenecek;
+            $s['seri']++;
+            $s['ret_sayac'][$urunKey] = 0;
+
+            $s['log'][] = "👤 {$m['ad']} ({$m['tip']}, bütçe {$m['butce']} TL) {$urun['ad']} istiyor → Satış: 1 adet";
+
+            if ($urun['stok'] <= 3 && !$s['zam'][$urunKey]) {
+                $urun['fiyat'] += 5;
+                $s['zam'][$urunKey] = true;
+            }
+        }
+    }
+
     return $s;
 }
